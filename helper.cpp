@@ -17,7 +17,10 @@ class Board {
         board.push_back(e);
     }
 
-    vector<vector<char>> get_initial_board() {}
+    void make_a_move(int i_initial, int j_initial, int i_final, int j_final) {
+        board[i_final][j_final] = board[i_initial][j_initial];
+        board[i_initial][j_initial] = '_';
+    }
 };
 
 int evaluate(Board position) {
