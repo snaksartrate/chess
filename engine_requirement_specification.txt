@@ -1,0 +1,284 @@
+# INSTRUCTIONS FOR AI READERS
+
+## Document Purpose
+This document defines the functional, behavioural, performance and reliability requirements of the chess engine.
+
+It describes **WHAT the engine is expected to do, not HOW its internal implementation must achieve it.**
+
+## How to Interpret This Document
+- Treat explicitly established requirements and decisions as the current project specification.
+- Distinguish requirements from implementation suggestions, examples and deferred decisions.
+- Do not assume that mentioning a technology, algorithm or data structure constitutes approval to use it.
+- Numerical targets that have not been approved must remain unspecified.
+- Deferred items are intentionally unresolved; do not invent values or implementation details to fill those gaps.
+- Acceptance criteria describe observable outcomes against which the implementation can eventually be tested.
+
+## Important Distinctions
+- Functional requirements describe capabilities the engine must provide.
+- Playing-behaviour requirements describe the intended characteristics of its decisions.
+- Performance requirements describe computational objectives and measurable properties.
+- Reliability requirements describe correctness, resource handling and predictable behaviour.
+- Design boundaries identify implementation choices that remain open.
+
+The distinction between objective chess quality and practical difficulty is fundamental. Practical-play incentives must not justify arbitrary losses in objective strength.
+
+## Relationship With Other Documents
+1. `vision.txt` establishes the overall project goals and playing philosophy.
+2. `engine_requirement_specification.txt` translates those goals into system requirements.
+3. `residual.txt` contains working material, research notes, hypotheses, proposals and deferred decisions.
+
+Requirements should remain consistent with the Vision. Residual notes may provide context or suggest changes, but an idea recorded there does not automatically modify an established requirement.
+
+If a proposed change affects an existing requirement, identify the affected requirement and discuss the change with the user before treating it as approved.
+
+## Instructions for AI Assistance
+- Do not prematurely define classes, methods, data structures or algorithms while working at the requirements level.
+- Do not confuse a desired outcome with a specific implementation mechanism.
+- Identify ambiguities, contradictions and missing acceptance criteria.
+- Preserve explicitly deferred decisions.
+- When proposing a new requirement, explain what observable behaviour it introduces and why it is necessary.
+- Never silently modify the project's scope or reinterpret a requirement.
+
+CHESS ENGINE — ENGINE REQUIREMENT SPECIFICATION
+Version: 0.2
+Status: Stage 2 decisions consolidated; research and numerical thresholds deferred
+Date: 2026-12-15
+
+PURPOSE
+Translate the project vision into observable system capabilities and constraints.
+This document specifies WHAT the engine must do, not how it will be implemented.
+
+1. PRODUCT BOUNDARY AND INTERFACE
+
+- Initial development interface: a custom CLI for convenient local development.
+- Intended standard integration interface: UCI. The custom CLI is a temporary adapter,
+  not a separate engine implementation.
+- The frontend is a separate rule-based program. It supplies the current position and
+  consumes the engine's result; it owns the game loop and actual game adjudication.
+- Initial position input: the FEN string produced by a standard chess GUI's "Copy FEN"
+  function, subject to the project's documented validation rules.
+- Invalid input must produce a clear error result/message; it must not be silently
+  accepted or cause undefined behaviour.
+- Minimum engine request: analyse a valid position and return a legal best move
+  according to the engine's current evaluation/search state.
+- PGN support is in the intended implementation scope, but is deferred beyond the
+  initial working version. The first version accepts a position, not a complete game.
+- A GUI is not required initially. The core engine provides position analysis and
+  move selection; presentation and game progression belong to the frontend.
+
+2. FUNCTIONAL REQUIREMENTS
+
+FR-01 — Position input
+Accept a valid chess position in the selected initial input format.
+
+FR-02 — Legal move generation
+Generate legal moves, correctly handling check, castling, en passant, promotion
+and other applicable chess rules.
+
+FR-03 — Position evaluation
+Assign evaluations to positions encountered during search. The final evaluation
+representation and network design remain open.
+
+FR-04 — Search
+Explore candidate continuations and select a move using the search and evaluation process.
+
+FR-05 — Reuse prior search information
+Reuse relevant information from previously searched positions to reduce redundant
+search work. The chosen architectural mechanism is a transposition table (TT).
+
+FR-06 — Search result
+For a valid position with at least one legal move, return a selected move and score.
+
+FR-07 — Terminal positions
+Correctly identify positions with no legal moves and distinguish checkmate from stalemate.
+
+FR-08 — Repeated analysis
+Allow multiple position queries in one development CLI session until the user quits.
+
+FR-09 — Search modes
+Support bounded search (for example, by time or depth) and an ongoing/infinite-search
+mode that can be stopped by the caller. Exact protocol details follow the selected
+interface standard; hardware-dependent depth is not a fixed requirement.
+
+FR-10 — Playing-style selection
+Expose two user-selectable modes:
+- Optimal Play: select according to the objective search/evaluation result.
+- Dr Crazy Play: apply the practical-style selection mechanism after objective search.
+The names are current user-facing labels. The exact selection algorithm and objective
+strength tolerance remain research/design questions.
+
+FR-11 — Position history access
+The frontend passes the current Position object, not a separately copied full game
+history. The Position/history representation is expected to expose the required
+historical context through its own fields/references. Exact data structure and ownership
+remain architecture decisions. A FEN-only Position has no prior history unless supplied.
+
+3. PLAYING-BEHAVIOUR REQUIREMENTS
+
+PB-01 — Practical-play incentive
+Support a mechanism that can favour positions with useful practical complexity,
+subject to preserving acceptable objective chess quality.
+
+PB-02 — Adjustable incentive
+Allow the incentive strength to be controlled during development and experimentation.
+Whether it is a fixed hyperparameter, learned output, or another mechanism is undecided.
+
+PB-03 — Soundness constraint
+Do not prefer objectively inferior positions merely because they are complicated.
+The acceptable objective/practical trade-off must be defined and measured.
+
+PB-04 — General playing style
+Use one general playing style. Player-specific adaptation and individual opponent
+training are outside the current project scope.
+
+PB-05 — Demonstrable practical benefit
+The practical-play mechanism should ultimately demonstrate improved results against
+human opponents compared with an otherwise equivalent engine without that mechanism.
+The relevant human population, match conditions, sample size and acceptable objective-
+strength trade-off remain to be defined. Engine-vs-engine tests are useful proxies,
+but do not by themselves establish the human-facing benefit.
+
+Note: "Recognise tactics", "find sacrifices", "silent/quiet moves" and "play like a
+human nightmare" are outcomes, not yet precise acceptance criteria. Their measurable
+definitions need research. Candidate post-search classifiers and complexity measures
+(including an evaluation-filtered candidate set followed by complexity ranking) are
+recorded in residual.txt; they are not yet approved algorithms.
+
+4. PERFORMANCE REQUIREMENTS — TO BE QUANTIFIED
+
+Current preferred objective:
+- Maximise playing strength per node searched.
+- In practical terms: extract as much playing strength as possible from a fixed amount
+  of search work.
+- This is a current direction, not yet a numerical acceptance criterion.
+- The user expects ordinary rapid, blitz and classical time controls to provide enough
+  search time against most human opponents. Bullet is a possible special case where
+  evaluation quality may matter more because search time is severely constrained.
+  This is a hypothesis to validate, not an approved technical solution.
+
+Measure the engine using:
+- Nodes searched: amount of search work.
+- Playing strength: results in controlled matches.
+- Strength per node: playing strength relative to search work.
+- NPS: nodes searched per second; throughput, not playing strength.
+- Search depth: depth reached under the engine's search rules.
+- Time to best move: responsiveness.
+- Memory: peak and steady-state consumption.
+
+Do not treat high NPS, low memory use or greater depth as proof of stronger play.
+The primary comparison should control search work and measure actual playing strength.
+
+No numerical targets have been approved. Set targets after establishing a correct
+baseline and measuring the target hardware.
+
+5. RELIABILITY REQUIREMENTS — INITIAL CANDIDATES
+
+RR-01 — Rule correctness
+Never return an illegal move for a valid position.
+
+RR-02 — Position integrity
+Applying and reversing moves must preserve the correctness of position state.
+
+RR-03 — Search correctness
+Handle terminal positions, score perspective and search bounds consistently.
+
+RR-04 — Resource limits
+Respect configured search time and memory limits under a defined resource policy.
+
+RR-05 — Reproducibility
+Identify engine versions and experiments so performance and playing-strength
+comparisons can be reproduced.
+
+The engine may take practical risks in move selection. This does not relax correctness:
+risky decisions must still be legal and produced by a functioning search system.
+
+6. DECISIONS, DEFERRALS AND ACCEPTANCE CRITERIA
+
+Decisions/conventions established:
+- Input convention: standard FEN string, as produced by a chess GUI's Copy FEN function.
+  The constructor validates the input against the project's documented criteria.
+- Invalid input: return/report a clear error. Exact error type and formatting are an
+  implementation/interface detail.
+- PGN: intended future implementation scope, not part of the first working version.
+- Development interface: custom CLI initially. Target integration protocol: UCI.
+- Interface reference: follow established UCI and chess-engine conventions, using
+  ChessProgramming.org material as the project's reference guide.
+- Search operation: support bounded searches (time/depth and other standard limits as
+  appropriate) and an ongoing search that can be stopped. Do not hard-code depth 20:
+  practical depth depends on position, search behaviour and available hardware.
+- Output: use standard engine output conventions. Under UCI, this means structured
+  information updates during search and a final best-move response. Exact fields and
+  score conventions follow the protocol reference.
+- History: frontend passes the current Position object only. The Position/history design
+  is expected to expose O(1)-access history indicators and links/references to prior
+  game positions. The frontend does not separately pass a full history array. The exact
+  representation, lifetime and ownership remain architecture/research questions.
+- A Position constructed from FEN alone starts without earlier game history. This is an
+  accepted interface boundary.
+- PGN parsing/replay and richer game-history ingestion are deferred until after the
+  first working version.
+
+First working version (mechanical baseline):
+- Construct a Position from valid FEN input.
+- Generate correct legal moves, including all applicable chess rules.
+- Run a complete search process using the current evaluation function.
+- The initial neural-network weights may be randomly initialised and untrained; the
+  resulting move is therefore only the best move according to that initial model, not
+  a claim of objectively strong or optimal chess.
+- Return a legal selected move for every valid non-terminal position.
+- Correctly handle terminal positions.
+- Do not crash or emit undefined behaviour for inputs that pass the agreed validation.
+- This first version establishes the mechanical engine. It is not yet the trained,
+  practically distinctive engine.
+
+Subsequent development stages:
+1. Train the objective evaluation network and measure the resulting playing strength.
+   Training is intended to improve objective play; it does not guarantee mathematically
+   optimal chess.
+2. Develop the post-search practical/incentive functions and the Dr Crazy Play mode.
+3. Evaluate self-play, reinforcement learning, teacher-student/distillation, or other
+   improvement methods; choose among them after research.
+
+Initial acceptance criteria:
+- For every input that passes the agreed validation criteria, Position construction and
+  legal move generation work correctly.
+- The search returns a legal best move for non-terminal positions and correctly reports
+  terminal positions.
+- The program completes without crashing/undefined behaviour on valid inputs.
+- Invalid inputs produce a clear error response.
+- The first baseline is evaluated for correctness before training or practical-style
+  claims are made.
+
+Still deferred (not blockers for Stage 2):
+- Exact numerical time, node, memory, depth and playing-strength targets.
+- Strength-per-node experiment details: node budget, threads, hash size, openings,
+  hardware/build conditions and match methodology.
+- Human-match population, controls, sample size and statistical confidence.
+- Acceptable objective-strength loss for practical difficulty.
+- Formal definitions and validation of complexity, sacrifice and silent/quiet-move
+  classifiers.
+- Detailed draw semantics and exact history representation/ownership.
+- Exact UCI command subset, output fields and stop/interruption implementation details;
+  use the standard as the reference rather than inventing a custom protocol.
+- Whether bullet requires a distinct evaluation/performance strategy.
+- Test positions/suites and stronger regression/perft acceptance thresholds.
+
+7. REQUIREMENT/DESIGN BOUNDARY
+
+Not approved as implementation decisions:
+- C++ for the engine core; Python for training and orchestration.
+- A particular board representation or search algorithm.
+- A particular move-ordering scheme.
+- Retaining the complete search tree in memory.
+- Neural-network architecture, input features, training targets and whether any learned
+  component predicts objective value, practical difficulty or a combination.
+
+These are research/design candidates and must be evaluated before adoption.
+
+Interface separation:
+- The engine core must not depend on whether a request arrived through the development
+  CLI or UCI. Each interface is an adapter around the same engine API.
+- Shared-memory communication is not part of the initial interface requirement. UCI
+  stream-based communication is the intended standard integration path.
+
+END OF WORKING SPECIFICATION

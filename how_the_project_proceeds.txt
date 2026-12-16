@@ -1,0 +1,14 @@
+1. Vision — Why are we doing this?
+   What do we ultimately want to achieve?
+2. Requirements — What must the system do?   
+   What capabilities and properties must it have?
+3. Research — What do we need to understand?
+   What algorithms, technologies, constraints and existing solutions matter?
+4. Architecture — What are the major components?
+   How should responsibilities be divided, and how do components communicate?
+5. Decomposition — What needs to be implemented?
+   Break components into smaller, independently manageable tasks.
+6. Scheduling — In what order?
+   Identify dependencies, priorities, milestones and risks.
+7. Validation — How do we know we're succeeding?
+   Define tests, benchmarks and measurable acceptance criteria.

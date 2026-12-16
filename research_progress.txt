@@ -1,0 +1,326 @@
+CHESS ENGINE — RESEARCH PROGRESS
+================================
+
+DOCUMENT PURPOSE
+----------------
+This document tracks the project's Research stage. It records technical knowledge, concepts, mechanisms, existing approaches, evidence, comparisons and conclusions needed to make informed decisions about the chess engine.
+
+Its purpose is to establish WHAT WE NEED TO UNDERSTAND before deciding HOW WE WILL BUILD THE SYSTEM.
+
+HOW TO INTERPRET THIS DOCUMENT
+------------------------------
+- Research should be technically precise but generally implementation-language and code independent.
+- Explain concepts, mechanisms, assumptions, constraints and trade-offs.
+- Distinguish established technical knowledge from hypotheses, interpretations and project-specific conclusions.
+- Compare relevant approaches rather than prematurely selecting one.
+- Record sources and evidence where applicable.
+- Preserve unresolved questions instead of inventing answers.
+- Do not treat a research finding as an approved architectural decision.
+
+WHAT RESEARCH SHOULD PRODUCE
+----------------------------
+For each topic, establish as applicable:
+1. The problem being investigated.
+2. Relevant concepts and terminology.
+3. How the underlying mechanism works.
+4. Existing approaches and alternatives.
+5. Assumptions and conditions under which they work.
+6. Advantages, disadvantages and trade-offs.
+7. Relevant evidence, benchmarks or established implementations.
+8. Implications for this chess-engine project.
+9. Remaining uncertainties and questions.
+
+Not every topic requires all nine sections. Keep the documentation proportional to the subject.
+
+RESEARCH VS ARCHITECTURE VS IMPLEMENTATION
+------------------------------------------
+- Research: understand the problem and available technical approaches.
+- Architecture: decide how the selected approaches fit together in our system.
+- Decomposition: break the architecture into concrete implementation tasks.
+- Implementation: write the actual code.
+
+Do not prematurely introduce class definitions, method signatures, member variables, source-file organisation or code-level specifications during research. High-level pseudocode or diagrams may clarify a mechanism, but must not become implementation commitments.
+
+RESEARCH WORKFLOW
+-----------------
+Research will proceed topic by topic, collaboratively with the user:
+- Establish the problem and what we need to learn.
+- Investigate concepts and alternatives.
+- Discuss mechanisms and trade-offs.
+- Challenge assumptions and identify failure modes.
+- Record durable findings and unresolved decisions.
+- Use project-shaping questionnaires rather than knowledge-check questions.
+- Provide a complete questionnaire for a topic when practical, instead of asking one question at a time.
+
+INSTRUCTIONS FOR AI ASSISTANCE
+------------------------------
+- Read existing entries before adding new material.
+- Avoid unnecessary repetition.
+- Preserve technical accuracy and useful terminology.
+- Clearly distinguish external facts, model explanations and project-specific inferences.
+- Ask questions that expose assumptions and improve the project.
+- Do not overwhelm the user by researching the entire engine at once.
+- Maintain this document as research progresses, without claiming updates that have not actually been completed and verified.
+- Use plain-text formatting: simple headings, numbered sections, bullets and separators. Avoid Markdown-specific heading syntax and Markdown tables.
+
+IMPORTANT PRINCIPLE
+-------------------
+The objective is not to accumulate information. It is to acquire the understanding necessary to make defensible engineering decisions.
+
+
+============================================================
+RESEARCH PROGRESS
+============================================================
+
+WORKSTREAM 1 — CHESS FUNDAMENTALS
+---------------------------------
+
+Purpose:
+Establish a rigorous understanding of the fundamental chess concepts and state information on which the engine depends, before investigating search, evaluation or implementation design.
+
+Planned topics:
+1. Board and position representation — what information describes a chess position?
+2. Moves and state transitions — what changes when a move is made?
+3. Legal move generation — how do we determine which moves are permitted?
+4. Game history and repetition — what information from previous positions matters?
+5. Perft and correctness testing — how do we verify move generation?
+
+Status:
+Workstream opened. Topic 1 has established a conceptual model and an external history-ingestion direction. Board representation, internal history structure and search-state management have not been selected.
+
+Research boundary:
+These topics are being studied conceptually and technically. No C++ classes, methods, member variables, function signatures or concrete data structures are being specified at this stage.
+
+
+============================================================
+WORKSTREAM 1 — TOPIC 1: DEFINING A POSITION
+============================================================
+
+CONCEPTUAL MODEL
+----------------
+Separate three related concepts:
+
+1. Current position state — the board arrangement, side to move, and rule-relevant state needed to determine the current legal possibilities.
+2. Historical context — prior positions/moves needed for history-dependent rules, especially repetition.
+3. Position identity — the criteria used to decide whether two states are equivalent for a particular operation. There is no requirement that every operation use the same equality test.
+
+The core position and its history should be conceptually separate, while the engine must be able to access both. This is consistent with the Stage 2 interface boundary: a FEN-only root position is valid even when earlier game history is unavailable.
+
+STATE INFORMATION IDENTIFIED
+----------------------------
+- Piece placement.
+- Side to move.
+- Castling availability, represented explicitly rather than inferred from piece placement.
+- En-passant state.
+- Halfmove clock, needed for the 50-move/75-move rules.
+- Fullmove number, needed for FEN serialization and game bookkeeping.
+
+FEN's six fields describe piece placement, side to move, castling availability, en-passant target square, halfmove clock, and fullmove number.
+
+IMPORTANT DISTINCTIONS
+---------------------
+- FEN en-passant field vs internal identity/hash: standard FEN records the target square after a double pawn push even if no opposing pawn can capture. An engine may use a more selective internal representation for hashing/repetition purposes. These must not be conflated.
+- Repetition identity: under FIDE rules, positions are the same when the same player has the move, the same pieces of the same colours occupy the same squares, and the possible moves are the same. Castling rights and the possibility of en-passant capture therefore affect identity. The halfmove clock and fullmove number do not define repetition identity.
+- Transposition-table identity vs repetition: a TT lookup is a search optimisation; repetition is path-dependent. A board hash alone does not encode the complete prior repetition history. Repetition must be checked against the relevant game/search history.
+- Markovian state: use this term carefully. The rule-aware current state must include counters such as the halfmove clock, while repetition still depends on historical context.
+
+ESTABLISHED-ENGINE EVIDENCE
+--------------------------
+Stockfish uses a StateInfo structure containing fields such as castling rights, the halfmove clock, en-passant square, Zobrist key, and a pointer to the previous state. Its source is evidence that a compact per-ply state chain is a viable design, not proof that our engine should copy that implementation.
+
+CURRENT PROJECT POSITION
+------------------------
+Conceptual direction accepted:
+Keep current position state separate from historical context, but make history available to the engine.
+
+Not yet decided:
+- Whether history should use linked state nodes, copied snapshots, a vector/stack, or another representation. This is an architecture decision and must be evaluated later against memory use, cache locality, make/unmake costs, ownership/lifetime, and repetition-detection requirements.
+- Exact internal en-passant representation and hashing rules. Preserve the distinction between FEN serialization semantics, legal move availability, and repetition/hash identity.
+
+Interface boundary:
+A FEN-only root is accepted with no known preceding history. Repetition can only be evaluated using history supplied by the caller or accumulated after that root.
+
+SOURCES CONSULTED
+-----------------
+- FIDE Laws of Chess, Article 9.2–9.6: https://handbook.fide.com/chapter/E012023
+- Stockfish position.h: https://github.com/official-stockfish/Stockfish/blob/master/src/position.h
+- Stockfish position.cpp: https://github.com/official-stockfish/Stockfish/blob/master/src/position.cpp
+- FEN field conventions: https://github.com/echecsjs/fen/blob/main/SPEC.md
+
+
+PROJECT-SHAPING DECISION: EXTERNAL HISTORY INPUT
+------------------------------------------------
+User's selected direction: OPTION A — MOVE RECONSTRUCTION AT THE EXTERNAL PROTOCOL BOUNDARY.
+
+Intended flow:
+1. The caller provides an anchor FEN and a sequence of moves played after that FEN.
+2. The engine validates and replays the moves.
+3. The engine constructs and owns its internal history representation.
+4. Search uses the internally managed position/history state.
+
+Rationale:
+- Matches the UCI position-command model: a base position followed by moves.
+- Avoids exposing internal history nodes, hashes or pointers to the frontend.
+- Keeps memory ownership and lifetime inside the engine.
+- Allows the engine to validate moves while reconstructing state.
+- Avoids adding a second external interface for caller-constructed history objects without a demonstrated need.
+
+Important qualification:
+If the caller sends only moves since the last irreversible move, the anchor FEN must describe the position at that point. A shortened move sequence paired with an unrelated earlier FEN is insufficient to reconstruct the current position.
+
+The engine may be stateless between requests, but it still needs the supplied/reconstructed history during a request to evaluate repetition correctly. Frontend adjudication does not remove the engine's need for history-aware search.
+
+Decision scope:
+This is the selected external interface direction. It does not select the engine's internal history data structure.
+
+Sources:
+- UCI protocol position command: https://www.shredderchess.com/download/div/uci.zip
+- Stockfish source: https://github.com/official-stockfish/Stockfish
+
+
+============================================================
+WORKSTREAM 1 — TOPIC 2: BOARD REPRESENTATION & MOVE GENERATION
+============================================================
+
+Purpose:
+Investigate how the engine should represent the board, represent moves, generate candidate/legal moves, apply and undo moves, and verify correctness. The questionnaire below is intended to shape project priorities and constraints; it is not a knowledge test.
+
+QUESTIONNAIRE
+-------------
+
+SECTION A — DESIGN PRIORITIES
+
+Q1. What should we optimise board representation and move generation for? Rank these from highest to lowest priority:
+- Raw search speed / nodes per second.
+- Low memory usage.
+- Simplicity and ease of debugging.
+- Correctness and ease of testing.
+- Flexibility for future features.
+- Ease of integrating neural-network evaluation.
+
+Q2. What is your preferred engineering trade-off?
+- A. Prefer the fastest practical design, even if significantly harder to implement and debug.
+- B. Prefer a balanced design: strong performance without unnecessary complexity.
+- C. Prefer a simpler design initially, then optimise measured bottlenecks.
+- D. Other.
+
+Q3. How much optimisation should we pursue before the first working engine?
+- A. Build a correct baseline first; optimise only after profiling.
+- B. Use performance-conscious choices from the beginning, but avoid premature micro-optimisation.
+- C. Pursue high performance from the beginning, even if development takes longer.
+- D. Other.
+
+SECTION B — BOARD REPRESENTATION
+
+Q4. Which direction should research prioritise?
+- A. Bitboards: represent sets of squares using 64-bit integers.
+- B. Mailbox: represent each square with an array entry describing its contents.
+- C. Hybrid: combine bitboards with a square-indexed board representation.
+- D. Compare all three without an initial preference.
+
+Q5. What should matter most when choosing the representation?
+- A. Fast attack detection and move generation.
+- B. Fast piece lookup and board updates.
+- C. Efficient evaluation-feature extraction for the neural network.
+- D. Low implementation complexity.
+- E. Overall measured performance; no single operation should dominate the decision.
+
+Q6. Do you expect the engine to support only standard chess?
+- A. Standard chess only; no variant support planned.
+- B. Standard chess initially, but avoid choices that make Chess960 support unnecessarily difficult.
+- C. Chess variants are a genuine future requirement.
+- D. Not decided.
+
+SECTION C — MOVE GENERATION AND LEGALITY
+
+Q7. What should be the initial priority for move generation?
+- A. Generate pseudo-legal moves, then filter out moves that leave our king in check.
+- B. Generate only legal moves directly.
+- C. Research both and choose based on performance, complexity and correctness.
+- D. Other.
+
+Q8. How important is move-generation performance relative to evaluation performance?
+- A. Move generation should be extremely fast, even if it complicates the design.
+- B. Both should be balanced.
+- C. Evaluation may be more expensive if it improves playing strength per node.
+- D. We should measure the total search cost before prioritising either.
+
+Q9. Should we build move-generation support for special moves and edge cases into the first correctness baseline?
+- A. Yes: castling, en passant, promotions, checks, pins, double check and king safety must all be handled before search work proceeds.
+- B. Implement ordinary moves first, then add special cases incrementally with tests.
+- C. Other.
+
+SECTION D — APPLYING AND UNDOING MOVES
+
+Q10. What is your initial preference for how search explores moves?
+- A. Make/unmake: apply a move, search the resulting position, then undo it.
+- B. Copy-make: create a separate position copy for each child.
+- C. Research both before deciding.
+- D. Other.
+
+Q11. Which trade-off are you more willing to accept?
+- A. More complicated state restoration in exchange for lower copying and memory costs.
+- B. More copying and memory traffic in exchange for simpler state management.
+- C. Neither preference; benchmark both or representative alternatives.
+
+Q12. How important is reliable undo behaviour?
+- A. Treat exact restoration as a critical invariant; every make must be reversible without state drift.
+- B. Prefer it, but allow some state to be recomputed.
+- C. Other.
+
+SECTION E — MOVE REPRESENTATION AND FUTURE EVALUATION
+
+Q13. Should moves carry only the information needed to execute them, or also precomputed information useful to search?
+- A. Keep moves minimal; derive other information when needed.
+- B. Carry additional information if it measurably reduces search cost.
+- C. Research the trade-off before deciding.
+
+Q14. How should board representation support the planned neural-network evaluator?
+- A. Prioritise compact, efficient extraction of board features.
+- B. Prioritise search operations; adapt feature extraction around the chosen board representation.
+- C. Keep both requirements equally important.
+- D. Leave this open until the evaluator research workstream.
+
+SECTION F — CORRECTNESS AND VALIDATION
+
+Q15. What correctness standard should we require before trusting move generation?
+- A. Perft results must match established reference counts across standard test positions and depths.
+- B. Perft plus targeted tests for special moves, checks, pins, promotions and edge cases.
+- C. Both, with differential testing against an established engine where practical.
+- D. Other.
+
+Q16. How should we handle a conflict between speed and correctness?
+- A. Correctness always wins; optimise only without changing legal behaviour.
+- B. Accept a more complex implementation if it is demonstrably correct and faster.
+- C. Other.
+
+Q17. What should count as sufficient evidence before selecting a representation or move-generation approach?
+- A. Mechanistic reasoning and established-engine precedent.
+- B. A working prototype and benchmark results on our target machine.
+- C. Correctness tests, profiling and benchmark results.
+- D. All of the above, weighted by the cost of investigating each option.
+
+SECTION G — SCOPE AND DEVELOPMENT STRATEGY
+
+Q18. What should the first board/move-generation milestone deliver?
+- A. A correct board state, legal move generation, make/unmake, and perft.
+- B. The above plus efficient attack detection and move ordering support.
+- C. A minimal correct baseline first, followed by measured optimisation.
+- D. Other.
+
+Q19. How much should we optimise for future parallel search?
+- A. Ignore parallelism until single-threaded search is strong.
+- B. Avoid choices that would make future parallelism difficult, but do not implement it now.
+- C. Treat parallel search as an important early design constraint.
+- D. Not decided.
+
+Q20. Are there any constraints or preferences not covered above?
+Describe any development-time limits, performance expectations, implementation concerns, or features that should influence this research.
+
+QUESTIONNAIRE RESPONSE INSTRUCTIONS
+----------------------------------
+- You can answer using the question numbers and option letters.
+- Add explanations wherever your choice depends on a particular assumption.
+- Select multiple options where appropriate.
+- You may reject every listed option and provide your own.
+- These answers establish project priorities and research direction; they do not automatically lock in an architecture.

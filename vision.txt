@@ -1,0 +1,142 @@
+# INSTRUCTIONS FOR AI READERS
+
+## Document Purpose
+This document defines the overarching vision, goals, philosophy and intended identity of the chess-engine project.
+
+It describes **WHY we are building the engine and WHAT we ultimately want it to become.**
+
+## How to Interpret This Document
+- Treat the North Star and stated goals as the guiding direction for the entire project.
+- Distinguish established project decisions from candidate ideas and unresolved questions.
+- Features, algorithms and neural-network inputs described as candidates are not approved implementation decisions.
+- Do not interpret an open question as an instruction to implement a particular solution.
+- Use this document to evaluate whether proposed requirements, research directions and architectural decisions align with the project's vision.
+
+## Relationship With Other Documents
+The project has three primary documents:
+
+1. `vision.txt` — Why the project exists and what it aims to achieve.
+2. `engine_requirement_specification.txt` — What the engine must do and what constraints it must satisfy.
+3. `residual.txt` — Working notes, hypotheses, research findings, proposals, decisions and unresolved questions that have not yet been consolidated into the appropriate stage document.
+
+The Vision establishes the project's direction. Requirements translate that direction into observable system expectations. Residual notes preserve evolving ideas and supporting discussions.
+
+If an apparent contradiction exists, do not silently resolve it. Identify the conflicting statements and ask the user to clarify.
+
+## Instructions for AI Assistance
+- Preserve the project's original ambition; do not reduce it to a generic chess-engine implementation.
+- Do not turn speculative ideas into established decisions.
+- Challenge assumptions and identify technical or conceptual weaknesses.
+- Do not recommend features merely because they are common in existing chess engines.
+- Evaluate proposals against both objective chess strength and practical difficulty for human opponents.
+- Help the user reason through decisions instead of making every decision on their behalf.
+
+
+CHESS ENGINE — VISION
+Version: 0.1
+Date: 2026-12-13
+
+1. NORTH STAR
+
+Build a highly efficient chess engine whose playing style makes it a nightmare for human opponents.
+
+The engine should combine:
+- Strong objective chess: avoid sacrificing soundness merely to create complications.
+- Practical danger: prefer positions that are difficult for humans to calculate and defend when the practical benefit justifies the objective cost.
+- Computational efficiency: find the strongest practical moves while searching as few positions as possible and using time and memory efficiently.
+
+The goal is not specifically to beat Stockfish. The goal is to create an engine that can seriously challenge and outmanoeuvre human players.
+
+2. WHAT SUCCESS SHOULD LOOK LIKE
+
+Chess player:
+- Encounters a distinct, formidable playing style.
+- Sees convincing tactical and positional sacrifices.
+- Feels that the engine anticipates, creates and exploits complications rather than playing like a generic bot.
+
+Computer-science student:
+- Becomes curious about how the engine searches, evaluates positions and finds its moves.
+- Can explore substantial algorithmic and computational ideas behind its apparent intelligence.
+
+Software engineer:
+- Sees efficient search and exploration.
+- Sees strong performance with disciplined use of computation, time and memory.
+- Sees a systematic approach to self-play and improvement.
+
+3. PLAYING PHILOSOPHY
+
+The engine should consider both:
+- Objective strength: how good a position is under sound chess analysis.
+- Practical difficulty: how likely a position is to cause a human opponent to make an error.
+
+When two choices are close enough in objective value, the engine may prefer the one that creates greater practical difficulty.
+
+Tactical complexity is not automatically good. The engine must distinguish:
+- Sound complexity: complications that preserve a favourable objective evaluation.
+- Unsound complexity: complications that make the position objectively worse.
+- Artificial complexity: extra calculation without meaningful practical pressure.
+
+Objective strength should constrain practical-play incentives. The engine should not become addicted to complications or routinely choose inferior positions just because they are difficult.
+
+4. LEARNING AND EVALUATION — OPEN DESIGN DIRECTION
+
+Candidate position information for a neural network may include:
+- Piece-to-piece attack relationships.
+- Whether pieces are attacked, hanging or defended.
+- Tactical sequences and multiple simultaneous threats.
+- King exposure and other relevant positional features.
+
+These are candidate features, not final input specifications. The network may learn some relationships directly from a board representation; explicit features must earn their place through experiments.
+
+A possible practical-complexity adjustment is:
+
+    adjusted_score = objective_score + incentive * complexity
+
+The incentive could initially be a tunable hyperparameter. Another possibility is a small neural network that predicts the incentive from the position. Both approaches require research and testing before selection.
+
+Important: do not blindly add a tactical bonus to every alpha-beta child score. The score perspective, search stage, and point at which the adjustment is applied must be defined carefully to avoid distorted or accumulating incentives.
+
+5. SEARCH AND MOVE ORDERING
+
+Search, move ordering, and evaluation have different jobs:
+- Search explores continuations.
+- Move ordering decides which moves are examined first and can improve alpha-beta pruning efficiency.
+- The evaluation network estimates position quality.
+- A practical-play model may estimate how difficult a position is for a human.
+
+Move ordering remains important; it is not a substitute for evaluation. Checks and captures can be useful ordering signals, but they are not automatically good moves. The project should investigate neural-network-based evaluation without prematurely discarding conventional search improvements.
+
+6. OPPONENT MODEL
+
+One general playing style for all human opponents.
+
+No player-specific adaptation, per-opponent model training, or separate personalised engine versions are part of the current vision. This avoids the complexity and resource burden of maintaining and distributing individually trained versions.
+
+7. ENGINEERING AMBITION
+
+The engine should aim to:
+- Search efficiently and avoid unnecessary node exploration.
+- Use time and memory carefully.
+- Maintain strong playing performance under computational constraints.
+- Use self-play and systematic experiments to evaluate or improve the engine, with the exact training and evaluation methods to be decided later.
+
+8. DECISIONS VS. OPEN QUESTIONS
+
+Current decisions:
+- The target is human opponents, not specifically a contest to defeat Stockfish.
+- The engine should have one general style, not adapt individually to each opponent.
+- Practical complexity can matter, but objective chess strength must constrain it.
+- Computational efficiency is a core objective.
+- Move ordering and evaluation are distinct mechanisms; move ordering remains relevant.
+
+Open questions:
+- How should practical difficulty be measured?
+- How should the engine estimate the probability of human error?
+- Should the incentive be a fixed/tuned hyperparameter, a learned output, or something else?
+- Which position features should be supplied explicitly to a neural network?
+- How should practical incentives interact with alpha-beta search without corrupting its scores?
+- How should self-play, training and strength evaluation be organised?
+
+These questions are intentionally unresolved. They belong in later requirements, research and design work.
+
+END OF VISION
