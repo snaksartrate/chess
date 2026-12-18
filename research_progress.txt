@@ -324,3 +324,172 @@ QUESTIONNAIRE RESPONSE INSTRUCTIONS
 - Select multiple options where appropriate.
 - You may reject every listed option and provide your own.
 - These answers establish project priorities and research direction; they do not automatically lock in an architecture.
+
+============================================================
+WORKSTREAM 1 — TOPIC 2: BOARD REPRESENTATION & MOVE GENERATION
+============================================================
+
+STATUS
+------
+Questionnaire answered. The following records the user's priorities and the current
+research synthesis. It does not convert every preferred direction into a final
+architecture decision.
+
+USER PRIORITIES AND PROJECT CONSTRAINTS
+---------------------------------------
+1. Priority order:
+   - Correctness and testing.
+   - Neural-network integration.
+   - Debuggability.
+   - Flexibility.
+   - Search speed / NPS.
+   - Memory usage.
+
+2. Engineering approach:
+   Prefer a balanced design with performance-conscious structural choices from the
+   beginning, while avoiding premature micro-optimisation.
+
+3. Board representation:
+   A hybrid bitboard + square-indexed mailbox representation is the leading candidate.
+   The user described a combination of piece bitboards, occupancy bitboards and a
+   64-square board array. The exact bitboard inventory and organisation remain open.
+
+4. Scope:
+   Standard chess is the initial target. Avoid unnecessary choices that would make
+   future Chess960 support difficult, but Chess960 is not a current requirement.
+
+5. Move generation:
+   Pseudo-legal generation followed by legality validation is the preferred starting
+   direction. The exact legality-checking strategy remains open.
+
+6. Evaluation cost:
+   The user is willing to spend more computation on evaluation if it improves playing
+   strength per node, provided evaluation does not consume so much time that practical
+   rapid/blitz search is starved. Total search cost must be measured.
+
+7. First correctness baseline:
+   Full standard-chess rules and edge cases must be handled: castling, en passant,
+   promotions, checks, pins, double check and king safety.
+
+8. Move exploration:
+   Make/unmake is the leading candidate. The user accepts more demanding state
+   restoration in exchange for reduced copying and memory traffic.
+
+9. State integrity:
+   Undo must restore the semantic position exactly. At minimum, board contents,
+   side to move, rule state, counters and Zobrist identity must return to their
+   pre-move values. Any incremental evaluation state must also remain consistent.
+   Scratch or safely recomputable data need not necessarily be byte-for-byte restored.
+
+10. Move representation:
+    Prefer a compact move representation (16- or 32-bit encoding was suggested as a
+    possibility), with contextual information derived when needed unless storing it
+    demonstrably reduces total cost.
+
+11. Neural-network compatibility:
+    The representation should support both search operations and efficient feature
+    extraction. The user mentioned incremental piece-square updates and dense feature
+    planes as possible needs. This is an integration constraint, not a selection of
+    NNUE or any particular network architecture.
+
+12. Correctness evidence:
+    Use perft reference counts, targeted edge-case tests and differential testing
+    against an established engine where practical. Correctness takes precedence over
+    speed.
+
+13. Parallelism:
+    No parallel search implementation is planned at this stage. Avoid global mutable
+    state and keep per-thread state encapsulated so future parallelism is not needlessly
+    obstructed.
+
+CURRENT RESEARCH SYNTHESIS
+--------------------------
+A. Hybrid board representation
+   A mailbox supports direct square-to-piece lookup and straightforward board updates.
+   Bitboards support set operations, attack calculations and move-generation patterns.
+   Combining them is a plausible balance for this project, but maintaining two
+   representations creates an invariant: every move and undo must keep them synchronised.
+
+   The user's proposed count/layout (piece bitboards plus occupancy bitboards and a
+   64-square array) is not yet fixed. Established engines may organise colour,
+   piece-type and all-piece bitboards differently. The exact representation should be
+   chosen after examining operations and profiling a correct prototype.
+
+B. Pseudo-legal versus direct legal generation
+   Pseudo-legal generation produces moves that obey piece movement rules, then checks
+   whether applying a move leaves the moving side's king in check. This can simplify
+   the initial generator and provide a clear correctness baseline.
+
+   Potential cost: making and checking every candidate may be slower than specialised
+   legal-generation techniques. Check-evasion constraints, pinned-piece masks and
+   king-safety information may later avoid unnecessary candidates. These are
+   optimisation/research questions, not baseline requirements.
+
+C. Make/unmake and per-ply state
+   Make/unmake avoids allocating or copying a complete position for every child.
+   A per-ply state record/stack can preserve irreversible or otherwise non-derivable
+   information needed to reverse a move. This is a leading candidate, not a final
+   data-layout decision.
+
+   The correctness invariant is semantic restoration: after make followed by undo,
+   the position must behave identically to the original position. Tests should compare
+   board representation, side, castling rights, en-passant state, clocks, hash and any
+   incremental evaluator state. Not every temporary cache or scratch field must be
+   preserved if it can be safely recomputed.
+
+D. Compact move encoding
+   Compact encodings reduce storage and copying and can encode origin, destination and
+   promotion information. Additional contextual fields should not be stored by default
+   merely because future classifiers may need them. Preserve information only where
+   it is expensive or impossible to reconstruct reliably.
+
+E. Neural-network integration
+   "Neural network" is not one fixed computational model. NNUE-style evaluators often
+   use incrementally maintained accumulators; a conventional dense network may instead
+   consume a constructed feature vector or board planes. These impose different update
+   and extraction costs. The project has not selected NNUE, a dense architecture, or
+   a particular input representation. Keep the board/search design adaptable until
+   the evaluator workstream investigates this distinction.
+
+F. Correctness before optimisation
+   Perft measures legal move-path counts and is a move-generation correctness tool,
+   not a playing-strength benchmark. It should be complemented by targeted tests for
+   special moves and edge cases, and differential comparisons with a trusted engine.
+   Once correctness is established, profile representative positions on the target
+   machine before optimising attack generation, board updates or feature extraction.
+
+PROVISIONAL FIRST MILESTONE
+---------------------------
+A minimal mechanical baseline should cover:
+- FEN parsing and validation.
+- The selected board representation prototype.
+- Attack detection.
+- Pseudo-legal and legal move generation.
+- Make/unmake with exact semantic restoration.
+- Zobrist hashing and hash restoration.
+- Perft runner and correctness tests.
+
+FEN parsing/validation and the perft runner should remain outside the core board/move
+generation logic, even if they live in the same executable during early development.
+
+OPEN RESEARCH QUESTIONS
+-----------------------
+- Which exact bitboard organisation best complements the mailbox?
+- Which sliding-attack approach should be investigated (lookup tables, magic bitboards,
+  or alternatives), and what are its memory/speed trade-offs on the target CPU?
+- How should check, pin, double-check, king-safety and en-passant legality be handled?
+- Which state fields should be stored per ply and which should be recomputed?
+- How should incremental neural-network feature updates work without prematurely
+  committing to NNUE?
+- Does make/unmake outperform copy-make for this representation on the target machine?
+- Which optimisations improve total search strength under a fixed node/time budget,
+  rather than merely improving an isolated operation?
+
+RESEARCH CONCLUSION
+-------------------
+The current direction is a correctness-first, performance-conscious hybrid design,
+with pseudo-legal generation plus legality validation and make/unmake as leading
+candidates. These are provisional research directions. The exact board layout,
+attack-generation algorithms, move encoding, state layout and neural-network interface
+remain open for later evidence and architectural decisions.
+

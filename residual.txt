@@ -823,3 +823,75 @@ END OF RESIDUAL NOTES
   requirement. Validate whether the retained-candidate count/complexity measure correlates
   with human difficulty and whether Dr Crazy Play improves human-facing outcomes.
 
+36. BOARD REPRESENTATION AND MOVE GENERATION — QUESTIONNAIRE OUTCOME
+- The user's priority order is: correctness/testing > neural-network integration >
+  debuggability > flexibility > search speed/NPS > memory usage.
+- Preferred engineering approach: balanced; make performance-conscious structural
+  choices early, but avoid premature micro-optimisation.
+- Hybrid bitboard + 64-square mailbox is the leading representation candidate.
+  The proposed bitboard inventory/layout is not final; established engines organise
+  piece-type, colour and occupancy bitboards differently.
+- Standard chess is the initial target. Avoid needlessly blocking future Chess960
+  support, but do not treat Chess960 as a current requirement.
+- Pseudo-legal move generation followed by legality validation is the preferred
+  starting direction. Direct legal generation and specialised legality optimisations
+  remain possible later.
+- Full standard-chess edge-case correctness is required in the first baseline:
+  castling, en passant, promotions, checks, pins, double check and king safety.
+- Make/unmake is the leading candidate over copy-make. The user accepts more demanding
+  restoration logic in exchange for reduced copying and memory traffic.
+- Exact semantic restoration is a critical invariant. After make/undo, board contents,
+  side to move, rule state, clocks, Zobrist identity and any incremental evaluator state
+  must be consistent with the original position. Scratch state may be recomputed.
+- Compact move encoding is preferred; 16- or 32-bit encoding was suggested, but the
+  exact format is open. Derive contextual metadata when cheap rather than storing
+  everything pre-emptively.
+- Neural-network compatibility should account for both search and feature extraction.
+  Incremental piece-square updates and dense feature planes are possible needs, but
+  NNUE is not selected and should not be assumed.
+- Correctness validation should combine perft reference counts, targeted edge-case
+  tests and differential testing against an established engine where practical.
+  Correctness takes precedence over speed.
+- No parallel implementation yet. Avoid global mutable state and keep per-thread
+  state encapsulated to avoid needlessly obstructing future parallel search.
+
+RESEARCH INTERPRETATION AND CAUTIONS
+- The hybrid representation is a leading hypothesis, not a proven winner. Maintaining
+  both mailbox and bitboards creates synchronisation invariants and must be tested.
+- Do not equate "NNUE compatibility" with generic neural-network compatibility.
+  Incremental accumulators and dense feature extraction have different requirements.
+- Pseudo-legal generation is a reasonable baseline, but later profiling may justify
+  direct legality constraints using check-evasion logic, pinned-piece masks or other
+  king-safety information.
+- Make/unmake is not automatically faster in every implementation. Measure the full
+  search cost on the target hardware.
+- Exact restoration means semantic correctness, not necessarily byte-for-byte equality
+  of scratch caches or fields that are safely recomputed.
+- Do not add classifier-specific move metadata to every search ply without evidence
+  that reconstructing it later is expensive or unreliable.
+
+PROVISIONAL FIRST MECHANICAL MILESTONE
+- FEN parser/validator.
+- Hybrid board representation prototype.
+- Attack detection.
+- Pseudo-legal and legal move generation.
+- Make/unmake and exact semantic restoration.
+- Zobrist hashing.
+- Perft runner, reference positions and targeted correctness tests.
+- Keep FEN parsing and perft orchestration outside the core board/move-generation
+  module, even if they are initially delivered in the same executable.
+
+OPEN QUESTIONS FOR LATER RESEARCH / ARCHITECTURE
+- Exact bitboard organisation and mailbox synchronisation strategy.
+- Sliding attack generation: lookup tables, magic bitboards or alternatives.
+- Efficient legality handling for checks, pins, double check, king moves and en passant.
+- Which per-ply state is stored versus recomputed.
+- Compact move bit layout and promotion/special-move encoding.
+- Incremental feature updates for the eventual evaluator without assuming NNUE.
+- Measured make/unmake versus copy-make performance.
+- Target-machine profiling and whole-search impact of candidate optimisations.
+
+Classification:
+These are Stage 3 research findings and provisional directions. They do not yet
+constitute a final architecture or code-level specification.
+
