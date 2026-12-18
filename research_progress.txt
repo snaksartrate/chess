@@ -656,3 +656,191 @@ OPEN QUESTIONS RETAINED
 - How to extract reliable candidate trees without letting selective search artefacts
   masquerade as objective opponent mistakes.
 
+
+============================================================
+WORKSTREAM 2 — TOPIC 2: ALPHA-BETA AND MOVE ORDERING (Q1–Q8)
+============================================================
+
+STATUS
+------
+Q1–Q8 answered. The initial correctness and move-ordering baseline is
+established. The distinction between Optimal Play and Dr Crazy Play is
+also clarified. Some implementation details remain open for experimentation.
+
+A. ALPHA-BETA CORRECTNESS BASELINE
+---------------------------------
+1. Search algorithm:
+   - Retain exhaustive Negamax without pruning as a shallow reference/test oracle.
+   - Use Negamax with alpha-beta pruning in production.
+   - Alpha-beta must match exhaustive Negamax under identical fixed-depth
+     search semantics, evaluation, terminal handling and leaf conditions.
+
+2. Return convention:
+   - Use fail-soft alpha-beta.
+   - Return the best score found, even when it lies outside the original
+     alpha-beta window.
+   - Preserve the additional bound information for transposition-table
+     storage and future search-window techniques.
+
+3. Initial root search window:
+   - Use a full root window initially: [-INF, +INF].
+   - Introduce narrower windows only after the baseline is correct and tested.
+
+4. Mate scores:
+   - Use ply-adjusted mate scores from the beginning.
+   - Convention: -MATE_SCORE + ply from the mated side's perspective.
+   - Keep mate scores outside the ordinary evaluation range.
+   - Preserve the established requirement to normalise mate scores when
+     storing and retrieving them from the transposition table.
+
+B. INITIAL MOVE ORDERING
+------------------------
+5. Initial ordering:
+   - Transposition-table move first, when available.
+   - Then captures and promotions.
+   - Then remaining quiet moves.
+
+6. Capture ordering:
+   - Begin with MVV-LVA (Most Valuable Victim–Least Valuable Attacker).
+   - Defer Static Exchange Evaluation (SEE) until profiling or testing
+     demonstrates a meaningful benefit.
+   - MVV-LVA is an initial heuristic, not a permanent architectural commitment.
+
+7. Quiet-move ordering:
+   - Defer killer-move and history heuristics.
+   - Introduce and benchmark them individually after the basic ordering
+     implementation is validated.
+
+C. MODE SEPARATION AND PRACTICAL SEARCH
+---------------------------------------
+8. Optimal Play and Dr Crazy Play must have different root-selection behaviour.
+
+   OPTIMAL PLAY:
+   - Use ordinary objective alpha-beta search.
+   - Do not consider the practical-complexity ranker.
+   - Select the objectively strongest move according to the objective search.
+   - The practical layer must impose no search overhead in this mode.
+
+   DR CRAZY PLAY:
+   - The objective search must still evaluate positions according to
+     objective chess strength; complexity must not be mixed into the
+     objective evaluation or Negamax score.
+   - However, Dr Crazy Play must not allow the objectively best root move
+     to eliminate other potentially acceptable root candidates merely
+     because those candidates score lower.
+   - For example, if candidate A evaluates to +6 and candidate B evaluates
+     to +3 from the engine's perspective, ordinary shared-root alpha-beta
+     may fail low on B and prune its continuation after finding A.
+   - B may nevertheless be preferable in Dr Crazy Play if it creates
+     substantially greater practical difficulty while retaining a sufficiently
+     favourable objective position.
+   - The complexity layer must therefore receive candidate information that
+     ordinary best-move alpha-beta would otherwise discard.
+
+   ACCEPTABILITY FLOOR:
+   - The intended concept is an absolute objective acceptability floor F,
+     not a tolerance defined relative to the best move.
+   - A candidate may remain eligible if its objective score is at or above F.
+   - Discovering a stronger move must not raise F and thereby prune a weaker,
+     but still acceptable, candidate.
+   - F may eventually be a learned value, a configurable parameter, a function
+     of the position, or a weighted combination of relevant variables.
+   - Potential variables include the current objective evaluation, available
+     time, branching factor, number and quality of candidate moves, and
+     characteristics of the resulting positions.
+   - The exact definition and calibration of F are not decided.
+
+   POSSIBLE IMPLEMENTATION DIRECTIONS:
+   - Independent root searches: search each legal root candidate independently
+     with an appropriate full window, allowing its objective score and
+     continuation to be established without another root move raising alpha.
+   - Fixed-floor root searches: search candidates against the same fixed
+     acceptability floor. Candidates that fail low may be rejected as below
+     the floor; candidates that clear it must be searched accurately enough
+     for meaningful comparison by the practical layer.
+   - These are candidate implementation approaches, not yet a final choice.
+   - Ordinary alpha-beta pruning may still be used within each candidate's
+     objective search, provided the objective search continues to model the
+     strongest opponent response.
+
+   PRACTICAL MOTIVATION:
+   - Dr Crazy Play may deliberately surrender some objective advantage when
+     the resulting position remains sufficiently favourable but is harder
+     for a human opponent to handle.
+   - Example: candidate A preserves an advantage of +6, while candidate B
+     preserves an advantage of +3. A may be objectively superior, but B may
+     create considerably greater practical difficulty.
+   - The engine may even decline an immediately available material gain,
+     such as capturing a free bishop, if retaining the material disadvantage
+     still leaves a sufficiently favourable position and produces a more
+     challenging game.
+   - The objective evaluation and practical-complexity score measure
+     different properties. A higher complexity score does not mean a
+     position is objectively better.
+   - The intended practical benefit includes increased calculation demands,
+     opponent time consumption, fatigue and the possibility of human error.
+
+   IMPORTANT DISTINCTION:
+   - The acceptability floor is not bestScore - k.
+   - bestScore - k is a relative window: its threshold changes when a better
+     move is found. That is not the intended mechanism.
+   - F is independent of the best score found at the root.
+   - The engine is deliberately allowed to choose a move that is objectively
+     inferior to the best available move, provided it remains acceptable
+     under the Dr Crazy policy.
+
+   SEARCH-TREE LIMITATION:
+   - Preserving root candidates alone may not preserve every practically
+     interesting opponent alternative deeper in their continuations.
+   - Ordinary alpha-beta can also prune inferior opponent responses that
+     might be useful to inspect when estimating practical difficulty.
+   - The required extent of deeper practical exploration, and how to obtain
+     it without compromising objective search correctness, remain research
+     questions.
+
+D. VALIDATION AND IMPLEMENTATION ORDER
+--------------------------------------
+- Validate fail-soft alpha-beta against the exhaustive Negamax reference.
+- Test root candidate searches using positions where a clearly inferior but
+  still acceptable candidate is pruned by ordinary shared-root alpha-beta.
+- Verify that discovering a stronger root move does not change the fixed
+  acceptability floor or eliminate other candidates above it.
+- Verify that Optimal Play does not invoke the practical-complexity layer.
+- Verify that Dr Crazy Play can retain and compare objectively acceptable
+  candidates with different practical-complexity scores.
+- Benchmark MVV-LVA and later move-ordering heuristics independently.
+- Preserve the distinction between objective search scores and practical
+  complexity scores throughout the implementation.
+
+OPEN QUESTIONS RETAINED
+-----------------------
+- Independent full-window root searches versus fixed-floor root searches.
+- Exact definition, scale and calibration of the Dr Crazy acceptability floor.
+- Whether the floor should be fixed, learned, configurable or position-dependent.
+- Which variables should influence a dynamic floor, and how they should be weighted.
+- How much deeper opponent-alternative exploration the complexity layer requires.
+- How to obtain useful practical-search information without allowing search
+  artefacts to masquerade as genuine opponent mistakes.
+- When SEE, killer moves and history heuristics provide enough benefit to justify
+  their implementation and computational cost.
+
+PROVISIONAL BASELINE SUMMARY
+----------------------------
+Production objective search: Negamax with fail-soft alpha-beta.
+Correctness reference: exhaustive shallow Negamax.
+Initial root window: full window.
+Mate scores: ply-adjusted and TT-normalised.
+Initial move ordering: TT move, captures/promotions ordered with MVV-LVA,
+then quiet moves.
+Killer and history heuristics: deferred.
+
+Optimal Play: ordinary objective search with the practical-complexity layer
+disabled.
+
+Dr Crazy Play: separate practical candidate-selection behaviour. Root
+candidates must not be eliminated merely because a stronger candidate was
+found. An absolute acceptability floor is the intended concept; its exact
+implementation remains open. Practical complexity remains separate from
+objective evaluation.
+
+============================================================
