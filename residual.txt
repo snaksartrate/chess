@@ -895,3 +895,75 @@ Classification:
 These are Stage 3 research findings and provisional directions. They do not yet
 constitute a final architecture or code-level specification.
 
+37. WORKSTREAM 2 — TOPIC 1: SEARCH OBJECTIVE AND MINIMAX/NEGAMAX
+
+QUESTIONNAIRE OUTCOME / PREFERRED DIRECTIONS
+- Fundamental objective: expected match outcome (win = 1, draw = 0.5, loss = 0).
+  Centipawn-like scores are treated as a proxy scale, potentially mapped to calibrated
+  WDL probabilities / expected score.
+- Opponent model: assume strongest available response in objective search. Human-error
+  exploitation is separated into the post-search practical-complexity layer.
+- Equal scalar evaluations are equivalent in the objective baseline. Winning-chance /
+  drawishness distinctions require a richer calibrated evaluator output and are not
+  inferred from an identical scalar score.
+- Negamax is preferred. Strict zero-sum; internal scores are side-to-move relative;
+  convert to White-relative only at display/protocol boundaries.
+- Search depth is measured in plies.
+- Desired search output: best move, objective evaluation, PV, and additional scored
+  root candidates for future practical ranking.
+- PV means the best continuation discovered within search limits, not a guaranteed
+  optimal forecast.
+- At nominal depth zero, use quiescence rather than blindly evaluating unstable
+  positions. A checked side cannot stand pat and must search legal check evasions.
+- Dedicated terminal scores bypass the evaluator. Checkmate uses a mate-distance score
+  such as -MATE_SCORE + ply; draws score zero in the baseline. Mate scores in the TT
+  require root-ply normalisation.
+- Neural evaluator's preferred initial interface is a centipawn-like scalar. WDL and
+  expected-score outputs remain possible training/calibration/reporting targets; exact
+  network output and conversion are undecided.
+- Start with exhaustive shallow Negamax as a reference. Alpha-beta must match its score
+  under identical fixed-depth semantics, absent selective-pruning differences.
+- Validate with tactical/mate-in-N positions, exhaustive-vs-alpha-beta differential
+  tests, and shallow-depth external-engine sanity checks.
+- First implementation favours clarity and correctness; defer LMR, null-move pruning
+  and complex selective pruning until later topics.
+
+PRACTICAL MODE — FORCED-MATE SWINDLE RULE (IMPORTANT)
+- Working mode name "Dr Crazy Play" is temporary and must be renamed.
+- Objective search remains untouched: no practical incentives may alter its scores,
+  alpha-beta bounds, mate-distance handling or optimal-play result.
+- In a position objectively lost by forced mate, the practical ranker may prefer a
+  shorter-mate candidate ONLY if its continuation contains a genuine opponent decision
+  point where accurate play preserves the forced mate but a plausible/sensible mistake
+  allows the engine to escape the mate net or materially improve its result.
+- A longer forced mate with straightforward replies that all preserve mate should not
+  automatically beat a shorter line containing such a real swindle opportunity.
+- Reward decision complexity tied to outcome-changing alternatives, not simply a high
+  branching factor, long line, checks, or superficial complication.
+- This is a desired ranker behaviour, not an algorithm already designed or implemented.
+  Define plausible mistake, meaningful escape, branch depth, confidence and thresholds
+  in later research. Ensure candidate-tree/search artefacts do not create false traps.
+
+TECHNICAL CAUTIONS / OPEN QUESTIONS
+- The centipawn-to-WDL/expected-score mapping needs calibration; a generic sigmoid is
+  only a candidate family, not a settled formula.
+- Qsearch does not automatically mean searching every check forever. Specify legal
+  evasions when in check, move classes otherwise, repetition handling and termination
+  safeguards. Distinguish resolving check at the horizon from a full-search check
+  extension policy.
+- Draw detection must distinguish relevant repetition and move-count rules, including
+  claimable versus automatic draws as required by the rules implementation.
+- TT mate-score normalisation must be defined consistently with the chosen ply and
+  score conventions.
+- Alpha-beta equivalence is a strong invariant only when leaf evaluation, terminal
+  semantics, depth and searched tree are identical. Selective pruning changes that tree.
+- External-engine shallow comparisons are sanity checks, not exact score equivalence,
+  because evaluators and search semantics differ.
+- Preserve multiple root candidates for later ranking, but candidate-window size and
+  score tolerance are deferred.
+- Complexity ranker must prove the opponent has a meaningful choice with different
+  outcomes; many legal moves alone do not establish a practical swindle.
+
+NEXT TOPIC
+- Workstream 2 — Topic 2: Alpha-Beta Pruning.
+

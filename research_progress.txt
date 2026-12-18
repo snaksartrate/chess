@@ -493,3 +493,166 @@ candidates. These are provisional research directions. The exact board layout,
 attack-generation algorithms, move encoding, state layout and neural-network interface
 remain open for later evidence and architectural decisions.
 
+============================================================
+WORKSTREAM 2 — TOPIC 1: SEARCH OBJECTIVE AND MINIMAX/NEGAMAX
+============================================================
+
+STATUS
+------
+Questionnaire answered. The objective-search baseline is established at the conceptual
+level. Implementation details and numerical calibration remain open where noted.
+
+A. SEARCH OBJECTIVE AND OPPONENT MODEL
+--------------------------------------
+- Fundamental utility: expected match outcome / expected score, with win = 1,
+  draw = 0.5 and loss = 0.
+- The objective search assumes an opponent choosing the strongest available response.
+  Modelling human error or imperfect play inside the objective search is rejected;
+  practical exploitation belongs in a separate post-search ranking layer.
+- A single scalar evaluation cannot distinguish two positions with equal scores but
+  different practical winning chances unless the evaluator exposes calibrated WDL or
+  expected-score information. The baseline treats equal scalar scores as equivalent.
+- Centipawn-like values are a useful search/evaluation scale, but are a proxy for
+  expected game outcome rather than the game-theoretic utility itself. A calibrated
+  mapping may connect centipawn-like scores to WDL probabilities / expected score.
+  The mapping and calibration method are not yet specified.
+
+B. MINIMAX / NEGAMAX CONVENTIONS
+-------------------------------
+- Use Negamax as the preferred conceptual and implementation model.
+- Chess is treated as a strictly zero-sum, alternating two-player game.
+- Internal scores are side-to-move relative. A score returned from the child is
+  negated when interpreted by the parent. Convert to White-relative scores only at
+  external reporting boundaries where required.
+- Mixing fixed-colour scores with side-to-move sign inversion is a correctness bug.
+- Search depth is measured in plies (one half-move).
+
+C. SEARCH OUTPUT AND ROOT CANDIDATES
+------------------------------------
+The desired search result should expose:
+- Best move.
+- Objective evaluation for that move.
+- Principal variation (PV).
+- Additional root candidate moves with their objective scores, where available.
+
+The PV is the best continuation discovered within the configured search limits; it is
+not a guaranteed perfect forecast. Finite depth, selective techniques and changing
+transposition-table information can affect the continuation beyond the reliably
+searched prefix.
+
+Preserving multiple root candidates is a deliberate interface requirement for the
+future practical-complexity ranker. It allows that layer to compare objectively
+acceptable alternatives rather than receiving only one move. The candidate-window
+width and score tolerance are deferred to later research / tuning.
+
+D. HORIZON, QUIESCENCE AND CHECKS
+--------------------------------
+- At nominal depth zero, do not automatically apply static evaluation to a tactically
+  unstable position. Quiescence search should extend the leaf through a defined set of
+  tactical continuations (initially captures and promotions; treatment of checks and
+  other forcing moves requires explicit design).
+- A side that is in check cannot stand pat in quiescence. It must consider legal check
+  evasions; if no legal evasion exists, the position is checkmate.
+- The questionnaire's phrase "check extension" is a conceptual requirement to resolve
+  check before static evaluation, not a commitment to a particular full-search
+  extension algorithm. Qsearch handling of check evasions and selective extensions
+  must be specified separately.
+- Quiescence needs safeguards and correct terminal/repetition handling to avoid
+  pathological search growth or cycles.
+
+E. TERMINAL POSITIONS AND MATE SCORES
+-------------------------------------
+- Terminal outcomes bypass the neural/static evaluator.
+- Checkmate uses a dedicated mate score, conventionally represented as
+  -MATE_SCORE + ply from the mated side's perspective. This makes the objective search
+  prefer faster wins and delay unavoidable losses.
+- Stalemate and recognised draw conditions use an exact draw score of zero in the
+  baseline. Any contempt or draw preference is deferred and must be explicit if added.
+- Mate scores stored in a transposition table must be normalised on write/read so that
+  their meaning remains correct when the same position is reached at a different root
+  ply.
+- Draw detection must account for the applicable repetition and move-count rules, with
+  the exact claim/automatic-draw semantics to be specified in implementation research.
+
+F. PRACTICAL-COMPLEXITY RANKER: FORCED-MATE SWINDLE CASE
+------------------------------------------------------
+The objective search remains exact and unchanged. The future practical-play mode
+(current working name "Dr Crazy Play"; name to be replaced) may use a post-search
+complexity ranker to identify swindle opportunities even when the engine is objectively
+lost by force.
+
+The intended rule is:
+- If every objectively optimal continuation still loses by forced mate, the practical
+  ranker may prefer a line that gets mated sooner ONLY when that line contains a
+  meaningful opportunity for the opponent to miss a necessary move/calculation and
+  thereby allow the engine to escape the forced mate or materially improve its result.
+- A shorter mate is not rewarded merely because it is shorter or looks complicated.
+  It must contain a genuine decision point: at least one opponent continuation
+  preserves the forced mate with accurate play, while a plausible/sensible alternative
+  permits a swindle, escape or other objectively better outcome for the engine.
+- A longer forced-mate line in which all sensible replies maintain a straightforward
+  mate should not automatically outrank a shorter line containing such a genuine trap.
+- The ranker should inspect candidate continuations / branching structure and the
+  consequences of opponent alternatives. Complexity must be tied to a verifiable
+  decision and outcome difference, not superficial move count or visual complication.
+- This preference is strictly a post-search tie-break / practical-mode decision. It
+  must never alter objective Negamax scores, alpha-beta bounds, mate-distance scores,
+  or the baseline engine's optimal-play choice.
+
+This is a design objective, not yet an implemented algorithm. The ranker's definition
+of plausible opponent mistakes, meaningful escape, candidate-tree depth, confidence,
+and score thresholds remains open. A line may be objectively forced yet practically
+swindling only if the opponent has a real choice whose inaccurate handling changes the
+outcome; merely having many legal replies is insufficient.
+
+G. NEURAL EVALUATOR INTERFACE
+-----------------------------
+- Preferred initial evaluator output: a centipawn-like positional scalar.
+- The evaluator/search interface must make score perspective explicit; internal search
+  consumes side-to-move-relative values.
+- WDL probabilities and expected score may be used for training, calibration or
+  reporting. If the evaluator predicts WDL, the interface can derive an expected score
+  (P(win) + 0.5 * P(draw)) or another explicitly selected scalar utility.
+- The exact network output, loss function, calibration and centipawn-to-WDL mapping
+  remain undecided. Do not conflate the network's prediction target with the scalar
+  consumed by Negamax.
+
+H. BASELINE VALIDATION AND DEVELOPMENT ORDER
+---------------------------------------------
+- Build a simple exhaustive Negamax reference search without pruning for shallow
+  positions / small test trees.
+- Alpha-beta must return the same minimax score as exhaustive Negamax at the same
+  fixed depth when evaluation, terminal handling and leaf semantics are identical and
+  no selective pruning or inconsistent TT behaviour changes the searched tree.
+- Validate using all of:
+  1. Hand-constructed tactical and mate-in-N positions.
+  2. Differential comparison between exhaustive Negamax and alpha-beta on small trees.
+  3. Shallow-depth sanity comparisons with an established engine, accounting for
+     different evaluators and search semantics.
+- Prioritise conceptual simplicity and correctness in the first implementation.
+  Defer LMR, null-move pruning and complex selective pruning until the baseline is
+  understood and testable.
+
+PROVISIONAL BASELINE SUMMARY
+----------------------------
+Negamax; strict zero-sum; side-to-move-relative internal scores; ply depth; exact
+terminal scores; quiescence at the horizon with mandatory check evasions; centipawn-like
+evaluation interface; PV plus multiple scored root candidates; exhaustive shallow
+reference search; alpha-beta equivalence as a correctness invariant under matching
+search semantics.
+
+OPEN QUESTIONS RETAINED
+-----------------------
+- Exact utility mapping and calibration between centipawns, WDL and expected score.
+- Whether the evaluator predicts centipawns, WDL, or multiple outputs, and how the
+  search scalar is derived.
+- Qsearch move set, treatment of quiet checks, in-check evasions and termination
+  safeguards.
+- Repetition and fifty-move / move-count draw semantics, including claimable draws.
+- Mate-score range, ply conventions and transposition-table normalisation details.
+- Root candidate retention policy and objective score window for the future ranker.
+- Formal complexity-ranker definition for opponent decision points, plausible errors,
+  and genuine swindle/escape outcomes.
+- How to extract reliable candidate trees without letting selective search artefacts
+  masquerade as objective opponent mistakes.
+
