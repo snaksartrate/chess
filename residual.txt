@@ -1277,3 +1277,209 @@ G. VALIDATION REQUIREMENTS
 NEXT QUESTIONNAIRE BLOCK
 - Workstream 2 — Q17–Q25: Transposition Table Contract, Extensions,
   Reductions, Pruning, Integration Milestone and Benchmarking.
+
+
+
+40. WORKSTREAM 2 — TOPIC 2: TRANSPOSITION TABLES, SELECTIVE SEARCH
+    AND SEARCH MILESTONE (Q17–Q25)
+
+QUESTIONNAIRE OUTCOME / BASELINE DECISIONS
+
+A. TRANSPOSITION TABLE CONTENTS
+- Initial TT entries contain:
+  - Position key (Zobrist key).
+  - Search depth.
+  - Score.
+  - Bound type: EXACT, LOWER or UPPER.
+  - Best move.
+  - Age / generation.
+- Age/generation is included in the initial entry layout even though
+  the first replacement strategy does not yet use it.
+
+B. TRANSPOSITION TABLE USAGE
+- Use the TT for both move ordering and score reuse.
+- Search the stored best move early when available.
+- A stored score may be used for a cutoff or exact return when the entry
+  has sufficient depth (entry.depth >= requested depth) and its bound
+  permits the result under the current alpha-beta window.
+- Mate scores must be normalised relative to root ply on every TT write
+  and probe. Apply the appropriate ply adjustment when converting
+  between root-relative search scores and position-relative TT scores.
+- Ordinary evaluation scores are not subject to mate-distance adjustment.
+
+C. REPLACEMENT STRATEGY
+- Initial policy: prefer deeper entries over shallower entries.
+- Deferred policy: combine depth preference with age/generation.
+- Age/generation is stored from the beginning so the entry layout does
+  not need to change when the replacement policy becomes more sophisticated.
+- Age-aware replacement may help prevent stale deep entries from
+  indefinitely occupying the table during iterative deepening and
+  subsequent searches.
+
+D. REPETITION AND TT IDENTITY
+- Repetition detection remains a separate, path-dependent check.
+- Perform repetition detection before probing the TT.
+- A Zobrist key identifies relevant position state; it does not encode
+  the complete path that led to the current position.
+- A TT hit must not override a repetition result that depends on the
+  current game/search path.
+- Do not store a path-dependent repetition draw as an unconditional
+  exact evaluation of the position.
+
+E. EXTENSIONS, REDUCTIONS AND PRUNING
+- The initial search implementation excludes:
+  - Late Move Reductions (LMR).
+  - Null-Move Pruning (NMP).
+  - Futility Pruning.
+  - ProbCut.
+  - Additional search extensions.
+- Mandatory check resolution at the nominal depth-zero boundary remains
+  required under the established quiescence/check-evasion rules. This
+  does not approve a general check-extension algorithm.
+- The purpose is to keep the initial searcher verifiable against
+  exhaustive Negamax at shallow depths.
+- Selective techniques can obscure correctness bugs and complicate
+  root-window debugging.
+
+F. SELECTIVE-TECHNIQUE INTRODUCTION
+- Add selective techniques individually.
+- Each technique must have correctness/regression tests and a separate
+  benchmark comparison.
+- Measure playing strength under fixed time/node budgets, alongside
+  NPS, total nodes and effective depth.
+- Do not retain a heuristic merely because it increases NPS or nominal
+  search depth.
+- A slower search can be better if it produces stronger decisions under
+  the same practical budget.
+
+G. PERFORMANCE OBJECTIVE
+- Primary metric: playing strength at a fixed time or node budget.
+- Supporting diagnostics:
+  - NPS.
+  - Total nodes searched.
+  - Effective depth.
+- This preserves the project's priority of playing strength per node
+  rather than raw search throughput.
+
+H. SEARCH ARCHITECTURE MILESTONE
+- Accept the nine previously defined baseline search components and add
+  one further requirement: mode-separated root-search behaviour.
+
+OPTIMAL PLAY:
+- Ordinary objective alpha-beta root search.
+- Select the objectively strongest move.
+- Practical-complexity ranking is completely disabled.
+- No practical-layer search overhead.
+
+DR CRAZY PLAY:
+- Objective search scores and practical-complexity scores remain separate.
+- Preserve objectively acceptable root candidates for practical ranking.
+- Candidate eligibility is governed by an absolute objective
+  acceptability floor F.
+- F is independent of the best root score.
+- Finding a stronger move must not raise F or eliminate another
+  candidate that still clears it.
+
+IMPORTANT CORRECTION TO THE SUPPLIED Q24 PROPOSAL:
+- Do not use [bestScore - k, +INF] as the Dr Crazy candidate window.
+- bestScore - k is a relative threshold that changes when a stronger
+  move is found.
+- This contradicts the previously agreed absolute-floor requirement.
+- The agreed concept is a fixed/common absolute floor F, independent
+  of bestScore.
+- The exact calculation and calibration of F remain open.
+
+POSSIBLE ROOT-SEARCH IMPLEMENTATIONS:
+1. Independent full-window searches for each root candidate.
+2. Searches against the same fixed absolute floor F, with candidates
+   clearing the floor evaluated accurately enough for practical ranking.
+
+Neither implementation is selected yet.
+
+PVS remains deferred until ordinary alpha-beta, move ordering and TT
+behaviour are implemented and verified. Root-candidate preservation
+must be supported by the baseline architecture rather than retrofitted
+after PVS is introduced.
+
+I. BENCHMARKING
+- Establish a fixed benchmark suite before adding optimisations.
+- Include tactical and positional FEN positions.
+- Include fixed-depth search comparisons.
+- Include fixed-time match comparisons.
+- Log node counts, NPS and effective depth.
+- Preserve reproducible conditions for comparisons of future search
+  heuristics and neural evaluators.
+- Distinguish raw throughput improvements from actual playing-strength
+  improvements.
+
+J. CLASSIFICATION
+
+BASELINE:
+- TT entries store key, depth, score, bound, best move and age/generation.
+- TT used for move ordering and valid score cutoffs.
+- Mate-score normalisation on every TT store and probe.
+- Initial depth-preferred replacement.
+- Repetition detection before TT probing.
+- No LMR, NMP, futility pruning, ProbCut or additional extensions in
+  the initial searcher.
+- Add future selective techniques individually.
+- Optimise for playing strength at fixed time/node budgets.
+- Optimal Play and Dr Crazy Play have separate root-selection behaviour.
+- Dr Crazy candidate retention uses an absolute floor F, not a
+  bestScore-relative window.
+- Establish a reproducible benchmark suite before optimisation.
+
+DEFERRED:
+- Depth-preferred plus age/generation replacement.
+- LMR, NMP, futility pruning, ProbCut and additional extensions.
+- Exact TT allocation, indexing and collision strategy.
+- PVS remains deferred until ordinary alpha-beta, move ordering and TT
+  behaviour are verified.
+
+RESEARCH:
+- Exact TT size and replacement-policy tuning.
+- Interaction between TT bounds and the separate root-search behaviour
+  required by Dr Crazy Play.
+- Independent full-window root searches versus fixed-floor root searches.
+- Definition and calibration of absolute acceptability floor F.
+- Deeper practical-complexity exploration and its interaction with
+  alpha-beta/TT pruning.
+- Individual selective-search technique benefits under fixed budgets.
+- Benchmark suite composition and match methodology.
+
+K. VALIDATION REQUIREMENTS
+
+TRANSPOSITION TABLE:
+- Test each bound type and its alpha-beta behaviour.
+- Test depth eligibility for score cutoffs.
+- Test TT move ordering.
+- Test mate-score normalisation across root plies.
+- Test repetition detection before TT probing.
+- Test that path-dependent repetition results are not reused as
+  unconditional exact TT scores.
+- Test initial depth-preferred replacement.
+
+SELECTIVE SEARCH:
+- Verify the initial baseline excludes the deferred selective techniques.
+- Preserve shallow exhaustive Negamax comparisons.
+- Benchmark each later technique independently.
+
+MODE SEPARATION:
+- Verify Optimal Play has no practical-ranking overhead.
+- Verify Dr Crazy candidate eligibility is based on F.
+- Verify discovering a stronger move does not change F.
+- Verify that an acceptable inferior candidate is not discarded merely
+  because a stronger root move was found.
+- Verify objective and practical-complexity scores remain separate.
+
+BENCHMARKING:
+- Establish tactical and positional FEN sets.
+- Record fixed-depth search results and diagnostics.
+- Run fixed-time match comparisons.
+- Keep conditions consistent across future experiments.
+
+NEXT STEP
+---------
+Workstream 2 — Search Architecture baseline consolidation and validation.
+After the baseline is implemented and verified, PVS is the next deferred
+search optimisation to investigate.
