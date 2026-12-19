@@ -844,3 +844,174 @@ implementation remains open. Practical complexity remains separate from
 objective evaluation.
 
 ============================================================
+
+============================================================
+WORKSTREAM 2 — TOPIC 2: ITERATIVE DEEPENING, PVS AND QUIESCENCE (Q9–Q16)
+============================================================
+
+STATUS
+------
+Q9–Q16 answered. Iterative deepening and its time-management behaviour
+are part of the baseline. PVS and aspiration windows are deferred.
+Quiescence search is part of the baseline, initially using captures,
+promotions and all legal check evasions.
+
+C. ITERATIVE DEEPENING AND PVS
+------------------------------
+
+9. Iterative deepening:
+   - Search progressively deeper: depth 1, 2, 3, and so on, until the
+     configured depth or time limit is reached.
+   - Use information from completed iterations to improve subsequent
+     iterations, particularly the previous principal variation and
+     transposition-table best moves.
+   - This provides useful move ordering and ensures that a completed
+     iteration has already produced a usable root move.
+
+10. Incomplete iterations:
+   - If a search is interrupted, return the best move from the last fully
+     completed iteration.
+   - Do not treat a partially searched root iteration as a complete result.
+   - An interrupted iteration may contain root moves that have not been
+     searched, or scores that are only bounds rather than exact values.
+   - In Dr Crazy Play, only use a fully completed iteration's candidate
+     set for the practical-complexity selection process.
+   - Do not let an incomplete iteration create a misleading candidate set
+     in which some moves received substantially more search than others.
+
+11. Time-management support:
+   - Support both fixed-depth and fixed-time search.
+   - Fixed-depth search is required for deterministic regression tests,
+     correctness comparisons and node-budget experiments.
+   - Fixed-time search is required for actual games and UCI time-control
+     integration, including movetime-based searches.
+   - Iterative deepening continues until the relevant stopping condition.
+
+12. Principal Variation Search (PVS):
+   - Defer PVS until ordinary alpha-beta, move ordering and transposition
+     table behaviour have been implemented and verified.
+   - PVS relies on the expectation that the first move searched is usually
+     the strongest.
+   - Search the first move with the full applicable window, then use
+     narrower/null-window searches for later moves, re-searching when
+     necessary.
+   - Weak move ordering can cause excessive re-searches and make debugging
+     more difficult.
+   - Introduce PVS as a separately measurable optimisation.
+
+13. Aspiration windows:
+   - Defer aspiration windows until PVS and its re-search behaviour are
+     stable and verified.
+   - Aspiration windows use an expected score, usually informed by the
+     previous completed iteration, to begin with a narrower root window.
+   - On fail-high or fail-low, widen the window and re-search as necessary.
+   - Benchmark this independently rather than introducing it together
+     with the first PVS implementation.
+
+D. QUIESCENCE SEARCH
+--------------------
+
+14. Initial quiescence move set:
+   - At a quiescence node where the side to move is not in check, search
+     captures and promotions.
+   - Do not initially include quiet checks or other selected quiet moves.
+   - If the side to move is in check, stand-pat is not permitted:
+     search all legal check evasions, including quiet evasions where legal.
+   - Selected checks may be investigated later as an isolated experiment,
+     preferably behind a configuration flag.
+
+   RATIONALE:
+   - Captures and promotions address many common horizon-effect failures.
+   - Example: a position must not be statically evaluated as materially
+     favourable immediately before a forced recapture that changes the
+     evaluation substantially.
+   - Captures reduce the number of pieces, while promotions can also be
+     quiet moves. The resulting search is not guaranteed to be small.
+   - Searching arbitrary quiet checks can create substantial branching
+     and tactical-search growth.
+   - Selected checks are therefore deferred until the baseline is tested.
+
+15. Quiescence termination and correctness safeguards:
+   - Include all of the following:
+     a. Maximum quiescence-ply safety limit.
+     b. Repetition detection.
+     c. Exact terminal-position handling.
+     d. Correct check-evasion handling.
+   - The maximum quiescence-ply limit is a safety mechanism, not a
+     substitute for terminal detection or legal move handling.
+   - Never use stand-pat while in check.
+   - Reaching the nominal quiescence-ply limit while in check must not
+     result in a static evaluation of a checked position. The implementation
+     must still handle legal evasions and terminal conditions correctly.
+   - Detect checkmate when no legal evasion exists.
+   - Handle stalemate and applicable draw conditions correctly.
+   - Prevent pathological search growth and ensure that repetition and
+     terminal conditions are not overlooked.
+   - The exact emergency behaviour at the maximum ply boundary remains an
+     implementation detail to validate.
+
+16. Quiescence evaluation:
+   - Use the same static evaluator as the ordinary search.
+   - Maintain the same score scale and side-to-move-relative perspective.
+   - Stand-pat scores, ordinary leaf evaluations and alpha-beta bounds
+     must therefore use consistent evaluation semantics.
+   - Stand-pat is only available when the side to move is not in check.
+
+E. VALIDATION REQUIREMENTS
+--------------------------
+- Verify iterative deepening produces a usable result after every completed
+  iteration.
+- Simulate timeouts and confirm that the last fully completed iteration's
+  result is returned.
+- Confirm that an incomplete iteration is not treated as a completed
+  Dr Crazy candidate set.
+- Test fixed-depth and fixed-time search separately.
+- Compare PVS against ordinary alpha-beta under equivalent search semantics
+  once PVS is introduced.
+- Test aspiration-window fail-high and fail-low re-searches when introduced.
+- Construct horizon-effect positions where captures or promotions must be
+  searched before static evaluation.
+- Test positions in check at the nominal quiescence boundary.
+- Test quiet check evasions, checkmate, stalemate, repetition and draw
+  handling in quiescence.
+- Verify that stand-pat is never used while in check.
+- Confirm quiescence uses the same evaluator and score perspective as
+  ordinary search.
+
+OPEN QUESTIONS RETAINED
+-----------------------
+- Exact time allocation and stopping policy beyond basic fixed-time search.
+- PVS implementation details and its interaction with the root-search
+  requirements of Dr Crazy Play.
+- Aspiration-window width, widening policy and failure handling.
+- Whether selected quiet checks improve playing strength enough to justify
+  their additional search cost.
+- Exact maximum quiescence-ply policy and safe behaviour when the limit is
+  reached while in check.
+- Whether additional quiescence pruning or move-ordering heuristics are
+  justified after the baseline is measured.
+
+PROVISIONAL BASELINE SUMMARY
+----------------------------
+Iterative deepening: depth 1, 2, 3, ... until the configured limit.
+Interrupted search: return the best move from the last fully completed
+iteration.
+Time support: fixed depth and fixed time.
+PVS: deferred until ordinary alpha-beta, move ordering and TT are verified.
+Aspiration windows: deferred until PVS is stable.
+
+Quiescence:
+- Captures and promotions when not in check.
+- All legal evasions when in check.
+- No stand-pat while in check.
+- Repetition and exact terminal handling.
+- Maximum quiescence-ply safety limit that does not override check or
+  terminal correctness.
+- Same static evaluator as ordinary search.
+
+Dr Crazy integration:
+- Use only fully completed iterations for practical candidate selection.
+- Do not let incomplete root searches produce an uneven or misleading
+  candidate set.
+
+============================================================
